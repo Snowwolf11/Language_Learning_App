@@ -1,6 +1,6 @@
 """Versionsnummer der App und Ort für Update-Hinweise."""
 
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 REPO = "Snowwolf11/Language_Learning_App"
 RELEASES_URL = f"https://github.com/{REPO}/releases/latest"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
