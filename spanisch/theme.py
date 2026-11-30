@@ -204,6 +204,10 @@ QComboBox QAbstractItemView {{
     background: white; border: 1px solid #EADFD3; selection-background-color: {C['soft']};
     selection-color: {C['text']}; outline: none;
 }}
+QListWidget#RefList {{ border: none; background: transparent; outline: none; }}
+QListWidget#RefList::item {{ padding: 6px 10px; border-radius: 8px; }}
+QListWidget#RefList::item:hover {{ background: #FBF4EE; }}
+QListWidget#RefList::item:selected {{ background: {C['soft']}; color: {C['text']}; }}
 QListWidget#DictList {{
     background: white; border: 1px solid {C['border']}; border-radius: 16px; padding: 6px; font-size: 15px;
     outline: none;

@@ -270,7 +270,8 @@ class ProfileEditor(Page):
             self.error.show()
             self.name.setFocus()
             return
-        avatar = self.avatars.checkedButton().text()
+        checked = self.avatars.checkedButton()
+        avatar = checked.text() if checked else AVATARS[0]
         if self.mode in ("edit", "migrate"):
             store.update(self.pid, name, avatar)
             if self.mode == "migrate" or self.pid == store.current:

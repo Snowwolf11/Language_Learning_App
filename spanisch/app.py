@@ -17,6 +17,7 @@ from .profiles import ProfileStore
 from .profile_pages import ProfilesView, ProfileEditor
 from .listening import ListeningView
 from .stats import StatsView
+from .grammar_ref import GrammarReference
 from .games.extra_pages import PalabraView, MemoryView
 from .updates import UpdateChecker
 from .version import VERSION, RELEASES_URL
@@ -69,6 +70,7 @@ class MainWindow(QMainWindow):
             "dictionary": DictionaryView(self),
             "listening": ListeningView(self),
             "stats": StatsView(self),
+            "grammar": GrammarReference(self),
             "palabra": PalabraView(self),
             "memory": MemoryView(self),
             "profiles": ProfilesView(self),
@@ -78,6 +80,8 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(p)
         lay.addWidget(self.stack, 1)
         self.setCentralWidget(root)
+        from PySide6.QtGui import QKeySequence, QShortcut
+        QShortcut(QKeySequence.Find, self, activated=self.open_reference)   # ⌘F / Strg+F
         self.updater = UpdateChecker(self)
         self.updater.found.connect(self._update_found)
         self.updater.start()
@@ -145,7 +149,8 @@ class MainWindow(QMainWindow):
         group = QButtonGroup(self)
         group.setExclusive(True)
         self.nav_group = group
-        for key, text in [("home", "🏠   Start"), ("lessons", "📚   Lektionen"), ("vocab", "📖   Wortschatz"),
+        for key, text in [("home", "🏠   Start"), ("lessons", "📚   Lektionen"), ("grammar", "🔎   Nachschlagen"),
+                          ("vocab", "📖   Wortschatz"),
                           ("training", "🎯   Training"),
                           ("games", "🎮   Spiele"), ("stats", "📊   Statistik")]:
             b = button(text, "NavButton", lambda _=False, k=key: self.go(k))
@@ -226,6 +231,12 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(page)
         self._set_nav(NAV_OF.get(name, name))
         self.refresh_sidebar()
+
+    def open_reference(self):
+        if not self.progress or self.sidebar.isHidden():
+            return                          # noch kein Profil (Willkommensseite)
+        self.go("grammar")
+        self.pages["grammar"].focus_search()
 
     def open_extra_game(self, key):
         self.go(key)

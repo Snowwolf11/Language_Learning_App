@@ -30,10 +30,9 @@ def hl(text):
 
 
 def _form(f):
-    if "|" in f:
-        stem, end = f.split("|", 1)
-        return stem + hl(end)
-    return f
+    """'habl|o' → habl + hervorgehobene Endung; mehrere Formen pro Zelle möglich ('el libr|o, el perr|o')."""
+    import re
+    return re.sub(r"\|([^\s,;]+)", lambda m: hl(m.group(1)), f)
 
 
 def table(head, rows):

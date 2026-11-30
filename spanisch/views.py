@@ -248,7 +248,11 @@ class LessonsView(Page):
     def refresh(self):
         clear_layout(self.body)
         pr = self.app.progress
-        self.body.addWidget(label("Lektionen", "H1"))
+        top = QHBoxLayout()
+        top.addWidget(label("Lektionen", "H1"))
+        top.addStretch()
+        top.addWidget(button("🔎  Grammatik durchsuchen", "Secondary", self.app.open_reference), 0, Qt.AlignBottom)
+        self.body.addLayout(top)
         self.body.addWidget(label("Wähle ein Thema. Jede Lektion erklärt die Regel auf Deutsch – "
                                   "danach festigst du sie mit Übungen.", "Muted", wrap=True))
         for code, name, _c in content.LEVELS:
