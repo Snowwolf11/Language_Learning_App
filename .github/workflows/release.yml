@@ -1,0 +1,123 @@
+# Baut die App für macOS und Windows und veröffentlicht sie als GitHub-Release.
+# Auslöser: ein Versions-Tag, z. B.   git tag v1.0.1 && git push origin v1.0.1
+# (Über „Run workflow“ lässt sich auch nur ein Probe-Build ohne Release starten.)
+
+name: Build & Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.optional }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            label: macOS (Apple Silicon)
+            asset: Hola-Spanisch-Mac-AppleSilicon.dmg
+            optional: false
+          - os: macos-15-intel
+            label: macOS (Intel)
+            asset: Hola-Spanisch-Mac-Intel.dmg
+            optional: true
+          - os: windows-latest
+            label: Windows
+            asset: Hola-Spanisch-Windows-Setup.exe
+            optional: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Abhängigkeiten installieren
+        run: python -m pip install -r packaging/requirements-build.txt
+
+      - name: Version auslesen
+        shell: bash
+        run: echo "APP_VERSION=$(python -c 'import re;print(re.search(r"VERSION = \"([^\"]+)\"", open("spanisch/version.py").read()).group(1))')" >> "$GITHUB_ENV"
+
+      - name: Tag passt zur Version?
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: |
+          if [ "${GITHUB_REF_NAME#v}" != "$APP_VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME passt nicht zu VERSION=$APP_VERSION in spanisch/version.py"; exit 1
+          fi
+
+      - name: Programm bauen
+        run: python -m PyInstaller packaging/app.spec --noconfirm
+
+      # ---------- macOS ----------
+      - name: Selbsttest (macOS)
+        if: runner.os == 'macOS'
+        env:
+          LLA_SELFTEST: "1"
+          LLA_NO_UPDATE_CHECK: "1"
+          LLA_DATA_DIR: ${{ runner.temp }}/selftest-data
+          QT_QPA_PLATFORM: offscreen
+        run: '"dist/Hola Spanisch.app/Contents/MacOS/Hola Spanisch" | tee selftest.txt && grep -q "SELFTEST OK" selftest.txt'
+
+      - name: DMG erstellen (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p dmg
+          cp -R "dist/Hola Spanisch.app" dmg/
+          ln -s /Applications dmg/Programme
+          hdiutil create -volname "Hola Spanisch" -srcfolder dmg -ov -format UDZO "${{ matrix.asset }}"
+
+      # ---------- Windows ----------
+      - name: Selbsttest (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          LLA_SELFTEST: ${{ runner.temp }}\selftest.txt
+          LLA_NO_UPDATE_CHECK: "1"
+          LLA_DATA_DIR: ${{ runner.temp }}\selftest-data
+        run: |
+          Start-Process -FilePath "dist\Hola Spanisch\Hola Spanisch.exe" -Wait
+          Get-Content "$env:LLA_SELFTEST"
+          if (-not (Select-String -Path "$env:LLA_SELFTEST" -Pattern "SELFTEST OK" -Quiet)) { exit 1 }
+
+      - name: Setup-Programm erstellen (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -c "from PIL import Image; Image.open('packaging/icon.png').save('packaging/icon.ico', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging\windows_installer.iss
+          Copy-Item "dist\Hola-Spanisch-Windows-Setup.exe" "${{ matrix.asset }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
+
+  release:
+    name: Release veröffentlichen
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/') && !cancelled()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Hola Spanisch ${{ github.ref_name }}
+          body_path: packaging/RELEASE_NOTES.md
+          files: assets/*
+          fail_on_unmatched_files: false

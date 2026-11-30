@@ -1,0 +1,4 @@
+# Feste Versionen für reproduzierbare Builds (GitHub Actions)
+PySide6==6.8.2
+pyinstaller==6.22.3
+pillow>=10

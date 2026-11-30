@@ -1,0 +1,20 @@
+# Persönliche Daten (Profile & Fortschritt) – gehören nie ins Repository
+data/
+backups/
+*.tmp
+
+# Python
+__pycache__/
+*.pyc
+
+# Builds
+build/
+dist/
+dmg/
+packaging/icon.ico
+*.dmg
+
+# System
+.DS_Store
+.vscode/
+.idea/

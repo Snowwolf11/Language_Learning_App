@@ -1,0 +1,1 @@
+"""Spanische Grammatik für Deutschsprachige."""
