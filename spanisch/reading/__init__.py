@@ -121,7 +121,24 @@ def _form_index():
                 for i, form in enumerate(cj.conjugate(v, tense)):
                     last = form.split()[-1].lower()
                     _FORMS.setdefault(last, (v, tname, persons[i]))
+        # zusätzlich alle geprüften Verbtabellen (über 600 Verben)
+        from ..vocab.verb_tables import TABLES
+        from ..vocab.pages import TENSE_NAMES
+        for v, t in TABLES.items():
+            for key, tname in TENSE_NAMES.items():
+                for i, form in enumerate(t[key]):
+                    _FORMS.setdefault(form.lower(), (v, tname, persons[i]))
+            for form, p in zip(t["impv"], ["tú", "usted", "nosotros", "vosotros", "ustedes"]):
+                _FORMS.setdefault(form.lower(), (v, "Imperativ", p))
+            _FORMS.setdefault(t["ger"], (v, "Gerundio", "–"))
+            _FORMS.setdefault(t["part"], (v, "Participio", "–"))
     return _FORMS
+
+
+def _verb_meaning(v):
+    from ..vocab import model as vm
+    e = vm.ENTRY_BY_ES.get(v) or vm.ENTRY_BY_ES.get(v + "se")
+    return e["de"] if e else ""
 
 
 def lookup(token, text=None):
@@ -149,7 +166,9 @@ def lookup(token, text=None):
     f = _form_index().get(w)
     if f:
         v, tname, person = f
-        return {"word": token, "info": f"{cj.MEANING.get(v, '')} – Form von {v} ({tname}, {person})", "entry": None}
+        mean = cj.MEANING.get(v) or _verb_meaning(v)
+        where = tname if person == "–" else f"{tname}, {person}"
+        return {"word": token, "info": f"{mean} – Form von {v} ({where})".lstrip(" –"), "entry": None}
     return None
 
 

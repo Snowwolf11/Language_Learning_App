@@ -12,6 +12,11 @@ Sprechen (B2). Kostenlos, ohne Anmeldung, ohne Werbung, funktioniert auch offlin
 - ☀️ **Heute lernen** – jeden Tag ein kurzer Plan, damit nichts vergessen wird
 - 🎧 **Hörtraining** – spanische Sätze hören, aufschreiben und verstehen
 - 🎮 **Spiele** – Palabra del día (das tägliche Worträtsel), Memory und vier schnelle Rekordspiele
+- 🧭 **Einstufungstest** – in 5 Minuten herausfinden, wo du stehst
+- 💬 **Alltagssituationen** – Sätze und Dialoge für Café, Arzt, Reise & Co. – auch für komplette Anfänger
+- 📰 **Lesetexte** – kurze Texte von A1 bis B2, jedes Wort anklickbar, mit Vorlesen und Fragen
+- 🔎 **Nachschlagen** – die ganze Grammatik mit Suche, dazu Verbtabellen für über 600 Verben
+- 🏅 **Erfolge & Wochenziel** – damit man dranbleibt
 - 👨‍👩‍👧 **Profile** – mehrere Personen können auf einem Computer lernen, jede mit ihrem eigenen Fortschritt
 
 ---

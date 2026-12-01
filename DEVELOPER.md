@@ -78,6 +78,20 @@ Probe-Build ohne Release: auf GitHub unter *Actions → Build & Release → Run 
     (Faktor 6, im Sprint 15, in der Vokabel-Jagd 25), richtig beantwortete seltener –
     je öfter richtig, desto seltener (halbiert pro richtiger Antwort, nie ganz ausgeschlossen)
 
+- **🧭 Einstufungstest** (spanisch/placement.py): Grammatik je Niveau 5 Fragen (≥ 4 = bestanden, < 3 = Abbruch),
+  dann Wortschatz-Stufen; markiert Lektionen als gemeistert (`placed`) und setzt `vocab_start`
+- **💬 Alltag** (spanisch/situations/): 20 Situationen, Format in `data_*.py` (`## id | Emoji | Titel | Niveau | Beschreibung`,
+  `P | es | de`, `D | Sprecher | es | de`)
+- **📰 Lesen** (spanisch/reading/): 18 Texte (`texts_a.py`, `texts_b.py`), Glossare in `gloss_extra.py`;
+  `reading.unresolved(text)` muss für jeden Text leer sein (jedes Wort hat eine Erklärung)
+- **🔎 Nachschlagen** (spanisch/grammar_ref.py): alle Grammatik-Abschnitte mit Volltextsuche
+- **📋 Verbtabellen** (spanisch/vocab/verb_tables.py, 617 Verben): **automatisch erzeugt** von
+  `tools/build_verb_tables.py` – eigener Regelgenerator (`tools/verbgen.py`) wird Form für Form mit der
+  unabhängigen Bibliothek *verbecc* verglichen; nur übereinstimmende bzw. einzeln geprüfte Verben
+  (`REVIEWED`, `MANUAL_OK`) kommen in die Datei. verbecc wird nur zum Erzeugen gebraucht, nicht in der App:
+  `pip install --target /tmp/vbc verbecc && PYTHONPATH=/tmp/vbc:. python tools/build_verb_tables.py --write`
+- **⚙️ Einstellungen** (settings_page.py), **Tour** (tour.py), **Erfolge** (achievements.py), Töne (sounds.py)
+
 ### Tastatur
 `1`–`4` Antwort wählen · `Enter` prüfen / weiter · `T` Übersetzung ein/aus · `Esc` Übung beenden
 
@@ -97,6 +111,9 @@ spanisch/version.py      Versionsnummer · spanisch/updates.py: Update-Hinweis
 packaging/               Build-Rezept (PyInstaller), Windows-Installer, Icon, Release-Text
 spanisch/profile_pages.py  Seiten „Wer lernt gerade?“ und Profil anlegen/bearbeiten
 spanisch/daily.py        Tagesplan „Heute lernen“
+spanisch/placement.py    Einstufungstest · spanisch/settings_page.py, tour.py, achievements.py, sounds.py
+spanisch/situations/     Alltagssituationen · spanisch/reading/: Lesetexte · spanisch/grammar_ref.py: Nachschlagen
+tools/                   Erzeugung & Prüfung der Verbtabellen (nicht Teil der App)
 spanisch/listening.py    Hörtraining
 spanisch/stats.py        Statistik-Seite
 spanisch/games/extra_pages.py  Palabra del día & Memory (Wortlisten: games/palabra_words.py)

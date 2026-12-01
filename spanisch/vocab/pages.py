@@ -1100,6 +1100,7 @@ class DictionaryView(QWidget):
         favs = set(self.app.progress.favorites) if self.f_fav.isChecked() else None
         pr = self.app.progress
         res = []
+        form_hits = _verbs_for_form(q) if len(q) >= 3 else set()
         for w in m.ENTRIES:
             if lv and w["level"] != lv:
                 continue
@@ -1111,7 +1112,7 @@ class DictionaryView(QWidget):
                 continue
             if status and pr.vocab_status(w["es"]) != status:
                 continue
-            if q and q not in w["search"]:
+            if q and q not in w["search"] and w["es"] not in form_hits:
                 continue
             res.append(w)
         if q:
@@ -1120,6 +1121,8 @@ class DictionaryView(QWidget):
                 de = m.fold(w["de"])
                 if es == q:
                     return 0
+                if w["es"] in form_hits:      # konjugierte Form gesucht → Infinitiv weit oben
+                    return 1
                 if es.startswith(q) or any(p.strip().startswith(q) for p in de.replace("der ", "").replace(
                         "die ", "").replace("das ", "").split(",")):
                     return 1
@@ -1190,22 +1193,79 @@ class DictionaryView(QWidget):
             les = m.LESSON_BY_ID[lid]
             lay.addWidget(button(f"📚  Zur Lektion: {les['emoji']} {les['title']} (Stufe {les['level']})", "Secondary",
                                  lambda: self.app.open_vocab_lesson(lid)), 0, Qt.AlignLeft)
-        if w["pos"] == "v" and w["es"] in cj.MEANING:
+        html = self._conj_html(w["es"]) if w["pos"] == "v" else ""
+        if html:
             lay.addWidget(label("Konjugation", "H3"))
             tb = QTextBrowser()
-            tb.setHtml(self._conj_html(w["es"]))
-            tb.setMinimumHeight(260)
+            tb.setHtml(html)
+            tb.setMinimumHeight(330)
             lay.addWidget(tb, 1)
         else:
             lay.addStretch()
 
     @staticmethod
     def _conj_html(verb):
+        """Vollständige Verbtabelle (geprüfte Daten aus verb_tables) – leer, wenn das Verb fehlt."""
+        return conj_table_html(verb)
+
+
+_FOLDED_FORMS = None
+
+
+def _verbs_for_form(q):
+    """Wörterbuch-Einträge (Infinitive), zu denen die gesuchte konjugierte Form gehört."""
+    global _FOLDED_FORMS
+    if _FOLDED_FORMS is None:
+        from ..reading import _form_index
+        _FOLDED_FORMS = {}
+        for form, (v, _, _) in _form_index().items():
+            _FOLDED_FORMS.setdefault(m.fold(form), set()).update({v, v + "se"})
+        # mehrdeutige Formen (z. B. „fue“ → ser/ir) vollständig erfassen
+        from .verb_tables import TABLES
+        for v, t in TABLES.items():
+            for key, forms in t.items():
+                for f in (forms if isinstance(forms, list) else [forms]):
+                    _FOLDED_FORMS.setdefault(m.fold(f), set()).update({v, v + "se"})
+    return _FOLDED_FORMS.get(q, set())
+
+
+PERSONS = ["yo", "tú", "él, ella, Ud.", "nosotros", "vosotros", "ellos, Uds."]
+REFL = ["me", "te", "se", "nos", "os", "se"]
+TENSE_NAMES = {"pres": "Presente", "pret": "Indefinido", "imp": "Imperfecto", "fut": "Futuro",
+               "cond": "Condicional", "subj": "Subjuntivo", "subj_imp": "Subj. imperfecto"}
+
+
+def conj_table_html(verb):
+    from .verb_tables import TABLES
+    refl = verb.endswith("se") and verb[:-2] in TABLES
+    base = verb[:-2] if refl else verb
+    t = TABLES.get(base)
+    if not t:
+        return ""
+    head_bg, alt = "#F6EEE6", "#FCF8F4"
+
+    def grid(keys):
+        head = "".join(f"<th align='left' style='color:#6B4B3A'>{TENSE_NAMES[k]}</th>" for k in keys)
         rows = ""
-        for i, (t, name, _) in enumerate(cj.TENSES):
-            forms = cj.conjugate(verb, t)
-            bg = "#FFFFFF" if i % 2 == 0 else "#FCF8F4"
-            rows += (f"<tr bgcolor='{bg}'><td width='26%' style='color:#6B4B3A'><b>{name}</b></td>"
-                     f"<td>{' · '.join(forms)}</td></tr>")
-        return (f"<p style='color:{C['muted']}; font-size:12px'>yo · tú · él/ella · nosotros · vosotros · ellos</p>"
-                f"<table width='100%' cellspacing='0' cellpadding='7' style='font-size:14px'>{rows}</table>")
+        for i, p in enumerate(PERSONS):
+            pre = REFL[i] + " " if refl else ""
+            cells = "".join(f"<td style='white-space:nowrap'>{pre}{t[k][i]}</td>" for k in keys)
+            rows += (f"<tr bgcolor='{alt if i % 2 else '#FFFFFF'}'>"
+                     f"<td width='22%' style='color:{C['muted']}; white-space:nowrap'>{p}</td>{cells}</tr>")
+        return (f"<table width='100%' cellspacing='0' cellpadding='6' style='font-size:14px'>"
+                f"<tr bgcolor='{head_bg}'><th></th>{head}</tr>{rows}</table>")
+
+    impv = t["impv"]
+    if refl:   # bejahter Imperativ: Pronomen angehängt – nur als Hinweis, keine automatisch gebildeten Formen
+        impv_txt = (" · ".join(impv) + f"<br><span style='color:{C['muted']}'>Bei reflexiven Verben wird das "
+                    "Pronomen angehängt, z. B. ¡Levántate! · ¡Siéntese! · ¡Vámonos!</span>")
+    else:
+        impv_txt = " · ".join(f"{f} <span style='color:{C['muted']}'>({p})</span>"
+                              for f, p in zip(impv, ["tú", "usted", "nosotros", "vosotros", "ustedes"]))
+    note = (f"<p style='color:{C['muted']}; font-size:12px'>Reflexives Verb: Formen von <b>{base}</b> "
+            "mit me/te/se/nos/os/se.</p>" if refl else "")
+    return (note + "<p><b>Indicativo</b></p>" + grid(["pres", "pret", "imp"])
+            + "<p><b>Futuro & Condicional</b></p>" + grid(["fut", "cond"])
+            + "<p><b>Subjuntivo</b></p>" + grid(["subj", "subj_imp"])
+            + "<p><b>Imperativ</b> &nbsp;" + impv_txt + "</p>"
+            + f"<p><b>Gerundio</b> &nbsp;{t['ger']} &nbsp;&nbsp; <b>Participio</b> &nbsp;{t['part']}</p>")
