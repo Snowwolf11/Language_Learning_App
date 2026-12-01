@@ -656,6 +656,8 @@ class VocabTestView(QWidget):
         self.answered = True
         kind, w, direction = self.questions[self.idx]
         ok = res != "wrong"
+        from .. import sounds
+        sounds.play(self.app, "ok" if ok else "bad")
         if ok:
             self.correct_count += 1
         else:

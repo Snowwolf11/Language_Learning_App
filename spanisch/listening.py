@@ -304,6 +304,8 @@ class ListeningView(Page):
         self.answered = True
         self.results.append((it, ok, user, self.kinds[self.idx]))
         self.app.progress.record_listening(it["es"], ok)
+        from . import sounds
+        sounds.play(self.app, "ok" if ok else "bad")
         self.feedback.setText(html)
         self.feedback.show()
         last = self.idx == len(self.items) - 1
@@ -341,6 +343,9 @@ class ListeningView(Page):
     # ---- Ergebnis --------------------------------------------------------
     def _finish(self):
         good = sum(1 for _, ok, _, _ in self.results if ok)
+        if good == len(self.results) >= 5:
+            from .achievements import set_flag
+            set_flag(self.app.progress, "listen_perfect")
         xp = good * XP_PER_SENTENCE
         self.app.progress.add_xp(xp)
         self.app._daily_done("listen")
@@ -379,3 +384,4 @@ class ListeningView(Page):
                 self.res_lay.addWidget(c)
         self.res_lay.addStretch()
         self.stack.setCurrentWidget(self.result)
+        self.app.check_achievements()

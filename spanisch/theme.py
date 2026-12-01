@@ -39,11 +39,18 @@ QToolTip {{
 #Logo {{ font-size: 22px; font-weight: 800; }}
 #LogoSub {{ color: rgba(255,255,255,0.75); font-size: 12px; }}
 #NavButton {{
-    text-align: left; padding: 11px 16px; border-radius: 12px; border: none;
+    text-align: left; padding: 8px 16px; border-radius: 12px; border: none;
     color: rgba(255,255,255,0.86); background: transparent; font-size: 15px;
 }}
 #NavButton:hover {{ background: rgba(255,255,255,0.13); }}
 #NavButton:checked {{ background: rgba(255,255,255,0.24); color: white; font-weight: 700; }}
+#NavButton[tour="true"] {{ background: rgba(255,255,255,0.32); border: 2px solid white; color: white; font-weight: 800; }}
+QPushButton#SideGear {{
+    border-radius: 14px; border: 1px solid rgba(255,255,255,0.28); background: rgba(255,255,255,0.10);
+    font-size: 18px; padding: 8px 12px; color: white;
+}}
+QPushButton#SideGear:hover {{ background: rgba(255,255,255,0.20); }}
+QPushButton#SideGear:checked, QPushButton#SideGear[tour="true"] {{ background: rgba(255,255,255,0.32); border: 2px solid white; }}
 #SideStat {{
     background: rgba(255,255,255,0.14); border-radius: 14px;
 }}
@@ -331,6 +338,37 @@ QPushButton#MemCard[state="up"][side="de"] {{
 QPushButton#MemCard[state="matched"] {{
     background: {C['ok_bg']}; color: {C['ok']}; border: 2px solid {C['ok']}; font-size: 15px;
 }}
+#Toast {{
+    background: {C['text']}; color: white; border-radius: 14px; padding: 12px 16px; font-size: 14px;
+}}
+#Toast[kind="success"] {{ background: #1F7A50; }}
+#TourOverlay {{ background: rgba(30, 20, 15, 0.55); }}
+#TourCard {{ background: {C['card']}; border-radius: 22px; }}
+#TourText {{ font-size: 16px; color: {C['text']}; line-height: 140%; }}
+#Question {{ font-size: 22px; font-weight: 700; }}
+#QuestionBig {{ font-size: 24px; font-weight: 800; }}
+#PhraseRow[odd="true"] {{ background: #FCF8F4; border-radius: 10px; }}
+#PhraseEs {{ font-size: 17px; }}
+#Bubble {{ border-radius: 16px; }}
+#Bubble[side="left"] {{ background: #F1ECE6; }}
+#Bubble[side="right"] {{ background: {C['soft']}; border: 1px solid #F3D9C8; }}
+#BubbleWho {{ font-size: 12px; font-weight: 800; color: {C['accent_dark']}; }}
+#BubbleEs {{ font-size: 17px; }}
+QPushButton#IconBtnSmall {{ border: none; background: transparent; font-size: 15px; padding: 0 4px; }}
+#InfoWord {{ font-size: 26px; font-weight: 900; color: {C['accent']}; }}
+QPushButton#QOption {{
+    text-align: left; padding: 10px 14px; border-radius: 12px; border: 1px solid {C['border']};
+    background: white; font-size: 15px;
+}}
+QPushButton#QOption:hover {{ border-color: {C['accent']}; }}
+QPushButton#QOption:checked {{ border: 2px solid {C['accent']}; background: {C['soft']}; }}
+QPushButton#QOption[state="correct"] {{ border: 2px solid {C['ok']}; background: {C['ok_bg']}; color: {C['text']}; }}
+QPushButton#QOption[state="wrong"] {{ border: 2px solid {C['bad']}; background: {C['bad_bg']}; color: {C['text']}; }}
+QPushButton#QOption[state="dim"] {{ color: #B9AEA7; }}
+#WeekDots {{ color: {C['accent']}; font-size: 18px; letter-spacing: 3px; }}
+#Achievement {{ border-radius: 12px; background: #F6F1EC; }}
+#Achievement[got="true"] {{ background: {C['ok_bg']}; }}
+#AchIcon {{ font-size: 26px; }}
 #SoonCard {{ border: 2px dashed #E3D3C4; border-radius: 18px; background: transparent; }}
 #ResultScore {{ font-size: 96px; font-weight: 900; color: {C['accent']}; }}
 #RecordBanner {{
@@ -348,3 +386,15 @@ li {{ margin-bottom: 4px; }}
 th {{ font-size: 13px; }}
 td {{ font-size: 15px; }}
 """
+
+
+def scaled(css, factor):
+    """Alle Schriftgrößen (px) in einem Stylesheet skalieren – für die Einstellung „Textgröße“."""
+    import re
+    if abs(factor - 1.0) < 0.01:
+        return css
+    return re.sub(r"font-size:\s*(\d+)px", lambda m: f"font-size: {round(int(m.group(1)) * factor)}px", css)
+
+
+TEXT_SCALES = [("normal", "Normal", 1.0), ("large", "Groß", 1.15), ("xlarge", "Sehr groß", 1.3)]
+

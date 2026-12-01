@@ -280,7 +280,7 @@ class ProfileEditor(Page):
                 self.app.go("profiles")
         else:
             pid = store.create(name, avatar)
-            self.app.switch_profile(pid)
+            self.app.after_new_profile(pid)
 
     def _cancel(self):
         self.app.go("profiles")

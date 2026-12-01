@@ -268,6 +268,10 @@ class PalabraView(Page):
                                      lambda: self.app.open_dictionary(word=a["es_full"])), 0, Qt.AlignLeft)
         if self.practice:
             res.lay.addWidget(button("Nächstes Übungswort  →", "Primary", self._new_practice), 0, Qt.AlignLeft)
+        else:
+            share = button("📋  Ergebnis teilen", "Primary", self._share)
+            share.setToolTip("Kopiert dein Ergebnis (ohne das Wort zu verraten) – z. B. für die Familien-WhatsApp")
+            res.lay.addWidget(share, 0, Qt.AlignLeft)
         self.side.addWidget(res)
         if not self.practice:
             s = palabra_stats(self.app.progress)
@@ -344,17 +348,41 @@ class PalabraView(Page):
         if g == self.answer["word"] or len(st["guesses"]) == TRIES:
             st["done"] = True
             st["won"] = g == self.answer["word"]
+            from .. import sounds
             if st["won"]:
                 xp = 3 if self.practice else 10 + (TRIES - len(st["guesses"])) * 3
                 if st["hint"]:
                     xp //= 2
                 self.app.progress.add_xp(xp)
                 self.msg.setText(f"+{xp} XP")
+                sounds.play(self.app, "win")
+                if not self.practice and len(st["guesses"]) <= 2:
+                    from ..achievements import set_flag
+                    set_flag(self.app.progress, "palabra_2")
+            else:
+                sounds.play(self.app, "bad")
             vm.speak(self.answer["es_full"])
         if not self.practice:
             self.app.progress.save()
         self.app.refresh_sidebar()
         self._render()
+        if st["done"]:
+            self.app.check_achievements()
+
+    def share_text(self):
+        st = self._state()
+        day = dt.date.today()
+        squares = {"correct": "🟩", "present": "🟨", "absent": "⬜"}
+        rows = ["".join(squares[r] for r in score(g, self.answer["word"])) for g in st["guesses"]]
+        tries = f"{len(st['guesses'])}/{TRIES}" if st["won"] else f"X/{TRIES}"
+        nr = (day - EPOCH).days + 1
+        return (f"Palabra del día #{nr} · {day.day}.{day.month}.{day.year} · {tries}{' 💡' if st['hint'] else ''}\n"
+                + "\n".join(rows) + "\n¡Hola! Spanisch")
+
+    def _share(self):
+        from PySide6.QtGui import QGuiApplication
+        QGuiApplication.clipboard().setText(self.share_text())
+        self.app.toast("📋 Ergebnis kopiert – jetzt z. B. in WhatsApp einfügen (Einfügen / ⌘V bzw. Strg+V).")
 
     def _hint(self):
         self._state()["hint"] = True
@@ -552,7 +580,9 @@ class MemoryView(Page):
         self.moves += 1
         a, c = self.open
         self.open = []
+        from .. import sounds
         if a.pair == c.pair:
+            sounds.play(self.app, "ok")
             self._face(a, "matched")
             self._face(c, "matched")
             self.found += 1
@@ -590,6 +620,9 @@ class MemoryView(Page):
         self.app.refresh_sidebar()
         card = Card(padding=22, spacing=8)
         perfect = self.moves == self.size
+        if perfect:
+            from ..achievements import set_flag
+            set_flag(pr, "memory_perfect")
         card.lay.addWidget(label("¡Perfecto! Kein einziger Fehlgriff 🤯" if perfect else
                                  ("🏆 ¡Nuevo récord!" if record else "¡Hecho! 🎉"), "H2"))
         card.lay.addWidget(label(f"{self.moves} Züge in {self.secs // 60}:{self.secs % 60:02d} · +{xp} XP"
@@ -606,6 +639,7 @@ class MemoryView(Page):
         row.addStretch()
         card.lay.addLayout(row)
         self.after.addWidget(card)
+        self.app.check_achievements()
 
     def hideEvent(self, e):
         self.timer.stop()

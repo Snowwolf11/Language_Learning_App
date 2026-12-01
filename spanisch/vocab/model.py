@@ -194,6 +194,7 @@ for _w in ENTRIES:
 # Aussprache (macOS „say“)
 # --------------------------------------------------------------------------
 
+DEFAULT_RATE = 165   # Sprechtempo (Wörter/Minute) – in den Einstellungen änderbar
 _voice = None
 _voice_checked = False
 _proc = None
@@ -282,13 +283,37 @@ def speak(text, rate=None):
     try:
         if sys.platform.startswith("win"):
             if _win and _win.poll() is None:
-                sapi = 0 if rate is None else max(-10, min(10, round((rate - 165) / 15)))
+                sapi = max(-10, min(10, round(((rate or DEFAULT_RATE) - 165) / 15)))
                 _win.stdin.write(f"{sapi}\t{text}\n")
                 _win.stdin.flush()
             return
         if _proc and _proc.poll() is None:
             _proc.terminate()
-        _proc = subprocess.Popen(["say", "-v", v, "-r", str(rate or 165), text],
+        _proc = subprocess.Popen(["say", "-v", v, "-r", str(rate or DEFAULT_RATE), text],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+
+
+def speak_many(lines, rate=None):
+    """Mehrere Sätze nacheinander mit kurzer Pause (z. B. einen Dialog)."""
+    lines = [re.sub(r"\(.*?\)", "", l).strip() for l in lines if l.strip()]
+    if not lines:
+        return
+    if sys.platform == "darwin":
+        speak(" [[slnc 650]] ".join(lines), rate)
+    else:
+        speak("  …  ".join(lines), rate)
+
+
+def stop():
+    """Laufende Sprachausgabe abbrechen."""
+    try:
+        if sys.platform.startswith("win"):
+            if _win and _win.poll() is None:
+                _win.stdin.write("0\t \n")
+                _win.stdin.flush()
+        elif _proc and _proc.poll() is None:
+            _proc.terminate()
     except Exception:
         pass

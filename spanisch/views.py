@@ -135,7 +135,19 @@ class DashboardView(Page):
         row.setSpacing(16)
         row.addWidget(self._hero(), 3)
         week = Card()
-        week.lay.addWidget(label("Diese Woche", "H2"))
+        from .achievements import week_days, week_streak
+        goal = int(pr.setting("week_goal", 5))
+        done = len(week_days(pr))
+        wh = QHBoxLayout()
+        wh.addWidget(label("Diese Woche", "H2"))
+        wh.addStretch()
+        wh.addWidget(label(("✅ " if done >= goal else "") + f"Wochenziel {min(done, goal)} / {goal} Tage",
+                           "DailyCount"))
+        week.lay.addLayout(wh)
+        streak = week_streak(pr, goal)
+        week.lay.addWidget(label("●" * min(done, goal) + "○" * max(0, goal - done)
+                                 + (f"   ·   {streak} Woche{'n' if streak != 1 else ''} in Folge" if streak else ""),
+                                 "WeekDots"))
         week.lay.addWidget(label("Erfahrungspunkte pro Tag", "Small"))
         week.lay.addWidget(WeekChart(pr.week()), 1)
         row.addWidget(week, 2)
@@ -327,6 +339,7 @@ class LessonView(Page):
 
         card = Card(padding=10)
         self.browser = QTextBrowser()
+        self.browser.setProperty("base_css", LESSON_CSS)
         self.browser.document().setDefaultStyleSheet(LESSON_CSS)
         self.browser.document().setDocumentMargin(18)
         self.browser.setOpenLinks(False)
@@ -654,6 +667,8 @@ class QuizView(QWidget):
         self.answered = True
         self.results.append((ex, res, user))
         self.app.progress.record_answer(ex["id"], res != "wrong")
+        from . import sounds
+        sounds.play(self.app, "bad" if res == "wrong" else "ok")
         if res == "correct":
             self.xp += XP_CORRECT
         elif res == "almost":
@@ -702,6 +717,9 @@ class QuizView(QWidget):
         percent = round(100 * good / n) if n else 0
         if n and good == n:
             self.xp += XP_PERFECT_BONUS
+            if n >= 6:
+                from .achievements import set_flag
+                set_flag(self.app.progress, "perfect_round")
         self.app.progress.finish_session(self.topic_id if self.mode == "topic" else None, percent, self.xp)
         self.app.show_results(self.results, percent, self.xp, self.mode, self.topic_id)
 
@@ -851,6 +869,21 @@ class TrainingView(Page):
         mix.lay.addWidget(button("Alle Niveaus mischen", "Primary", lambda: self.app.start_mixed(None)))
         row.addWidget(mix, 1)
 
+        place = Card(padding=26)
+        place.lay.addWidget(label("🧭", "Emoji"))
+        place.lay.addWidget(label("Einstufungstest", "H2"))
+        pl = pr.data.get("placement") or {}
+        place.lay.addWidget(label("5 Minuten: Wo stehst du gerade? Danach passt die App Tagesplan und Startpunkt an.",
+                                  "Muted", wrap=True))
+        place.lay.addStretch()
+        place.lay.addWidget(label(("Letztes Ergebnis: " + (pl["passed"][-1] if pl.get("passed") else "Anfang (A1)")
+                                   + f" · {pl.get('date', '')}") if pl and not pl.get("skipped") else "Noch nicht gemacht",
+                                  "Small"))
+        place.lay.addWidget(button("Test starten", "Primary", lambda: self.app.open_placement()))
+        row2 = QHBoxLayout()
+        row2.setSpacing(16)
+        row2.addWidget(place, 1)
+
         lis = Card(padding=26)
         lis.lay.addWidget(label("🎧", "Emoji"))
         lis.lay.addWidget(label("Hörtraining", "H2"))
@@ -861,8 +894,9 @@ class TrainingView(Page):
         lis.lay.addWidget(label(f"{st.get('heard', 0)}", "BigNumber"))
         lis.lay.addWidget(label("Sätze gehört", "Small"))
         lis.lay.addWidget(button("Hörtraining öffnen", "Primary", lambda: self.app.open_listening()))
-        row.addWidget(lis, 1)
+        row2.addWidget(lis, 1)
         self.body.addLayout(row)
+        self.body.addLayout(row2)
 
         # Themenübersicht kompakt
         over = Card(padding=24)

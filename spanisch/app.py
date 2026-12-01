@@ -19,6 +19,12 @@ from .listening import ListeningView
 from .stats import StatsView
 from .grammar_ref import GrammarReference
 from .games.extra_pages import PalabraView, MemoryView
+from .placement import PlacementView
+from .situations.pages import SituationsHome, SituationView
+from .reading.pages import ReadingHome, ReadingView
+from .settings_page import SettingsView
+from .tour import TourOverlay
+from . import achievements, sounds
 from .updates import UpdateChecker
 from .version import VERSION, RELEASES_URL
 from .theme import QSS, C
@@ -30,7 +36,8 @@ from .widgets import label, button
 
 QUIZ_LEN = 12
 # Seiten ohne eigenen Menüpunkt → welcher Menüpunkt soll markiert sein?
-NAV_OF = {"palabra": "games", "memory": "games", "game": "games", "listening": "training"}
+NAV_OF = {"palabra": "games", "memory": "games", "game": "games", "listening": "training",
+          "situation": "situations", "reading_text": "reading", "placement": "training"}
 
 
 class MainWindow(QMainWindow):
@@ -73,6 +80,12 @@ class MainWindow(QMainWindow):
             "grammar": GrammarReference(self),
             "palabra": PalabraView(self),
             "memory": MemoryView(self),
+            "placement": PlacementView(self),
+            "situations": SituationsHome(self),
+            "situation": SituationView(self),
+            "reading": ReadingHome(self),
+            "reading_text": ReadingView(self),
+            "settings": SettingsView(self),
             "profiles": ProfilesView(self),
             "profile_edit": ProfileEditor(self),
         }
@@ -82,8 +95,14 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
         from PySide6.QtGui import QKeySequence, QShortcut
         QShortcut(QKeySequence.Find, self, activated=self.open_reference)   # ⌘F / Strg+F
+        self.tour = TourOverlay(self)
+        self.toasts = []
+        self.apply_text_scale()
+        self.apply_speech_rate()
         self.updater = UpdateChecker(self)
         self.updater.found.connect(self._update_found)
+        self.updater.uptodate.connect(lambda: self._manual_result("✓ Du hast die neueste Version."))
+        self.updater.failed.connect(lambda: self._manual_result("Keine Verbindung zu GitHub – versuch es später noch einmal."))
         self.updater.start()
         if self.profiles.needs_name:
             # Erster Start (kein Profil) oder alter Fortschritt ohne Namen
@@ -105,7 +124,21 @@ class MainWindow(QMainWindow):
         self.profiles.set_current(pid)
         self.progress = Progress(self.profiles.path(pid))
         self.sidebar.show()
-        self.go(go)
+        self.apply_text_scale()
+        self.apply_speech_rate()
+        self.refresh_sidebar()
+        if go:
+            self.go(go)
+
+    def after_new_profile(self, pid):
+        """Neues Profil: erst Einstufungstest (überspringbar), dann Startseite + kurze Tour."""
+        self.switch_profile(pid, go=None)
+        self.open_placement(after=self._home_with_tour)
+
+    def _home_with_tour(self):
+        self.go("home")
+        if not self.progress.setting("tour_done", False):
+            self.start_tour()
 
     def new_profile(self):
         self._open_editor("new")
@@ -150,9 +183,8 @@ class MainWindow(QMainWindow):
         group.setExclusive(True)
         self.nav_group = group
         for key, text in [("home", "🏠   Start"), ("lessons", "📚   Lektionen"), ("grammar", "🔎   Nachschlagen"),
-                          ("vocab", "📖   Wortschatz"),
-                          ("training", "🎯   Training"),
-                          ("games", "🎮   Spiele"), ("stats", "📊   Statistik")]:
+                          ("vocab", "📖   Wortschatz"), ("situations", "💬   Alltag"), ("reading", "📰   Lesen"),
+                          ("training", "🎯   Training"), ("games", "🎮   Spiele"), ("stats", "📊   Statistik")]:
             b = button(text, "NavButton", lambda _=False, k=key: self.go(k))
             b.setCheckable(True)
             group.addButton(b)
@@ -164,9 +196,18 @@ class MainWindow(QMainWindow):
         self.update_btn.hide()
         v.addWidget(self.update_btn)
         v.addSpacing(4)
+        prow = QHBoxLayout()
+        prow.setSpacing(6)
         self.side_profile = button("", "SideProfile", lambda: self.go("profiles"))
         self.side_profile.setToolTip("Profil wechseln, anlegen oder bearbeiten")
-        v.addWidget(self.side_profile)
+        prow.addWidget(self.side_profile, 1)
+        self.side_settings = button("⚙️", "SideGear", lambda: self.go("settings"))
+        self.side_settings.setToolTip("Einstellungen")
+        prow.addWidget(self.side_settings)
+        self.nav["settings"] = self.side_settings
+        self.side_settings.setCheckable(True)
+        self.nav_group.addButton(self.side_settings)
+        v.addLayout(prow)
         v.addSpacing(8)
 
         stat = QFrame()
@@ -190,6 +231,9 @@ class MainWindow(QMainWindow):
 
     # ---- Update-Hinweis --------------------------------------------------
     def _update_found(self, version, url):
+        if getattr(self, "_manual_update", False):
+            self._manual_update = False
+            self.toast(f"✨ Version {version} ist verfügbar – Knopf links unten.")
         self.update_url = url or RELEASES_URL
         self.update_btn.setText(f"✨  Neue Version {version}")
         self.update_btn.setToolTip("Eine neue Version ist da – klicken, um die Download-Seite zu öffnen. "
@@ -200,6 +244,110 @@ class MainWindow(QMainWindow):
         from PySide6.QtCore import QUrl
         from PySide6.QtGui import QDesktopServices
         QDesktopServices.openUrl(QUrl(getattr(self, "update_url", RELEASES_URL)))
+
+    # ---- Einstellungen anwenden ------------------------------------------
+    def apply_text_scale(self):
+        from PySide6.QtWidgets import QTextBrowser
+        from .theme import scaled, TEXT_SCALES, LESSON_CSS
+        key = self.progress.setting("text_scale", "normal") if self.progress else "normal"
+        f = dict((k, s) for k, _, s in TEXT_SCALES).get(key, 1.0)
+        app = QApplication.instance()
+        font = app.font()
+        font.setPixelSize(round(14 * f))
+        app.setFont(font)
+        app.setStyleSheet(scaled(QSS, f))
+        for b in self.findChildren(QTextBrowser):
+            base = b.property("base_css") or LESSON_CSS
+            b.document().setDefaultStyleSheet(scaled(base, f))
+        self.text_factor = f
+
+    def apply_speech_rate(self):
+        from .vocab import model as vm
+        vm.DEFAULT_RATE = int(self.progress.setting("speech_rate", 165)) if self.progress else 165
+
+    # ---- Tour, Hinweise, Erfolge -----------------------------------------
+    def start_tour(self):
+        self.go("home")
+        self.tour.start()
+
+    def highlight_nav(self, key):
+        for k, b in self.nav.items():
+            b.setProperty("tour", "true" if k == key else "false")
+            b.style().unpolish(b)
+            b.style().polish(b)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.tour.isVisible():
+            self.tour.setGeometry(self.rect())
+        self._place_toasts()
+
+    def toast(self, html, kind="info", ms=4200):
+        from PySide6.QtCore import QTimer
+        t = label(html, "Toast", wrap=True, rich=True)
+        t.setParent(self)
+        t.setProperty("kind", kind)
+        t.setFixedWidth(340)
+        t.ensurePolished()                                   # Stylesheet-Innenabstand vor dem Messen anwenden
+        t.setFixedHeight(t.heightForWidth(340) + 4)
+        t.show()
+        t.raise_()
+        self.toasts.append(t)
+        self._place_toasts()
+        QTimer.singleShot(ms, lambda: self._drop_toast(t))
+
+    def _drop_toast(self, t):
+        if t in self.toasts:
+            self.toasts.remove(t)
+            t.deleteLater()
+            self._place_toasts()
+
+    def _place_toasts(self):
+        y = 18
+        for t in getattr(self, "toasts", []):
+            t.move(self.width() - t.width() - 22, y)
+            y += t.height() + 10
+
+    def check_achievements(self):
+        if not self.progress:
+            return
+        goal = int(self.progress.setting("week_goal", 5))
+        if len(achievements.week_days(self.progress)) >= goal:
+            flags = self.progress.data.setdefault("flags", {})
+            if "week_goal" not in flags:
+                achievements.set_flag(self.progress, "week_goal")
+        new = achievements.check(self.progress)
+        if new:
+            self.progress.save()
+            sounds.play(self, "win")
+            for aid, emoji, title, desc in new:
+                self.toast(f"<b>{emoji}  Erfolg: {title}</b><br>{desc}", "success")
+
+    def check_updates_now(self):
+        self._manual_update = True
+        self.updater.start(force=True)
+        self.toast("🔄 Suche nach Updates …", ms=2000)
+
+    def _manual_result(self, text):
+        if getattr(self, "_manual_update", False):
+            self._manual_update = False
+            self.toast(text)
+
+    # ---- Navigation zu neuen Bereichen -----------------------------------
+    def open_placement(self, after=None):
+        self.pages["placement"].open(after)
+        self.stack.setCurrentWidget(self.pages["placement"])
+        self._set_nav("training")
+
+    def open_situation(self, sid, tab="phrases"):
+        self.pages["situation"].open(sid, tab)
+        self.stack.setCurrentWidget(self.pages["situation"])
+        self._set_nav("situations")
+
+    def open_reading(self, rid):
+        self.pages["reading_text"].open(rid)
+        self.stack.setCurrentWidget(self.pages["reading_text"])
+        self._set_nav("reading")
 
     def refresh_sidebar(self):
         if not self.progress:
@@ -231,6 +379,7 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(page)
         self._set_nav(NAV_OF.get(name, name))
         self.refresh_sidebar()
+        self.check_achievements()
 
     def open_reference(self):
         if not self.progress or self.sidebar.isHidden():
@@ -306,7 +455,8 @@ class MainWindow(QMainWindow):
     def ensure_daily(self):
         if self.progress.daily() is None:
             from .vocab import model as vm
-            self.progress.set_daily(daily.build_plan(self.progress, can_listen=vm.can_speak()))
+            self.progress.set_daily(daily.build_plan(self.progress, can_listen=vm.can_speak(),
+                                                     size=self.progress.setting("plan_size", "normal")))
         daily.sync(self.progress)
         return self.progress.daily()
 
@@ -317,6 +467,7 @@ class MainWindow(QMainWindow):
     def _daily_done(self, key, arg=None):
         if self.progress.mark_daily(key, arg):
             self.daily_celebrate = True
+            sounds.play(self, "win")
 
     def pop_celebration(self):
         c = getattr(self, "daily_celebrate", False)
@@ -347,6 +498,10 @@ class MainWindow(QMainWindow):
             self.open_vocab_lesson(arg)
         elif k == "listen":
             self.open_listening(daily_n=step.get("n"))
+        elif k == "situation":
+            self.open_situation(arg)
+        elif k == "reading":
+            self.open_reading(arg)
 
     def show_results(self, results, percent, xp, mode, topic_id):
         if mode == "review":

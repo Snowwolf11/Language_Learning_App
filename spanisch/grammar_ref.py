@@ -221,6 +221,7 @@ class GrammarReference(Page):
         head.addWidget(button("▶ Üben", "Primary", self._practice), 0, Qt.AlignTop)
         right.lay.addLayout(head)
         self.browser = QTextBrowser()
+        self.browser.setProperty("base_css", LESSON_CSS)
         self.browser.document().setDefaultStyleSheet(LESSON_CSS)
         self.browser.document().setDocumentMargin(10)
         self.browser.setOpenLinks(False)

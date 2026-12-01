@@ -339,6 +339,8 @@ class RushGame(QWidget):
         if self.qkey is not None:
             self.app.progress.game_item_record(self.gamedef.key, self.qkey, ok)
             self.qkey = None
+        from .. import sounds
+        sounds.play(self.app, "ok" if ok else "bad")
         self.answered += 1
         self.results.append(ok)
         if ok:

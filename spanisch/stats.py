@@ -99,9 +99,11 @@ class BarChart(QWidget):
             p.setPen(Qt.NoPen)
             p.setBrush(col)
             p.drawRoundedRect(QRectF(i * w + 2, h - bh, w - 4, bh), 3, 3)
-            if day.weekday() == 0 or i == n - 1:
+            if (day.weekday() == 0 and i < n - 3) or i == n - 1:
                 p.setPen(QColor(C["muted"]))
-                p.drawText(QRectF(i * w - 10, h + 3, w + 20, 16), Qt.AlignHCenter, f"{day.day}.{day.month}.")
+                bw = 44                                        # Beschriftung innerhalb des Diagramms halten
+                x = min(max(0, i * w + w / 2 - bw / 2), self.width() - bw)
+                p.drawText(QRectF(x, h + 3, bw, 16), Qt.AlignHCenter, f"{day.day}.{day.month}.")
         p.end()
 
 
@@ -154,6 +156,7 @@ class StatsView(Page):
         bottom.addWidget(self._games(pr), 1)
         bottom.addWidget(self._listening(pr), 1)
         self.body.addLayout(bottom)
+        self.body.addWidget(self._achievements(pr))
         self.body.addStretch()
 
     # ---- Grammatik -------------------------------------------------------
@@ -290,3 +293,32 @@ class StatsView(Page):
                                      "Small"))
         card.lay.addStretch()
         return card
+
+    def _achievements(self, pr):
+        from .achievements import ACHIEVEMENTS
+        card = Card()
+        got = pr.data.get("achievements", {})
+        card.lay.addWidget(label(f"🏅 Erfolge · {len(got)} von {len(ACHIEVEMENTS)}", "H2"))
+        grid = QGridLayout()
+        grid.setSpacing(10)
+        cols = 3
+        for i, (aid, emoji, title, desc, _) in enumerate(ACHIEVEMENTS):
+            w = QWidget()
+            w.setObjectName("Achievement")
+            w.setProperty("got", "true" if aid in got else "false")
+            w.setAttribute(Qt.WA_StyledBackground, True)
+            lay = QHBoxLayout(w)
+            lay.setContentsMargins(12, 8, 12, 8)
+            ic = label(emoji if aid in got else "🔒", "AchIcon")
+            lay.addWidget(ic)
+            col = QVBoxLayout()
+            col.setSpacing(0)
+            col.addWidget(label(title, "H3"))
+            col.addWidget(label(desc + (f" · {got[aid]}" if aid in got else ""), "Small", wrap=True))
+            lay.addLayout(col, 1)
+            grid.addWidget(w, i // cols, i % cols)
+        for c in range(cols):
+            grid.setColumnStretch(c, 1)
+        card.lay.addLayout(grid)
+        return card
+
